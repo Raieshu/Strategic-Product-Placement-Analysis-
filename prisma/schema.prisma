@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AccountType {
+  SAVINGS
+  CHECKING
+  BUSINESS
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  password      String
+  phone         String?
+  address       String?
+  role          Role      @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+  
+  sentTransfers     Transaction[] @relation("SenderUser")
+  receivedTransfers Transaction[] @relation("ReceiverUser")
+
+  @@index([email])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Account {
+  id              String        @id @default(cuid())
+  accountNumber   String        @unique
+  accountType     AccountType   @default(SAVINGS)
+  balance         Float         @default(0)
+  currency        String        @default("USD")
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isActive        Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  sentTransactions     Transaction[] @relation("SenderAccount")
+  receivedTransactions Transaction[] @relation("ReceiverAccount")
+
+  @@index([userId])
+  @@index([accountNumber])
+}
+
+model Transaction {
+  id                String            @id @default(cuid())
+  amount            Float
+  type              TransactionType
+  status            TransactionStatus @default(PENDING)
+  description       String?
+  reference         String            @unique @default(cuid())
+  
+  senderAccountId   String?
+  senderAccount     Account?          @relation("SenderAccount", fields: [senderAccountId], references: [id])
+  
+  receiverAccountId String?
+  receiverAccount   Account?          @relation("ReceiverAccount", fields: [receiverAccountId], references: [id])
+  
+  senderUserId      String?
+  senderUser        User?             @relation("SenderUser", fields: [senderUserId], references: [id])
+  
+  receiverUserId    String?
+  receiverUser      User?             @relation("ReceiverUser", fields: [receiverUserId], references: [id])
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([senderAccountId])
+  @@index([receiverAccountId])
+  @@index([reference])
+  @@index([createdAt])
+}
